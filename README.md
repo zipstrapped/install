@@ -1,21 +1,35 @@
-# Zipstrapped 0.15.1
+# Zipstrapped 0.16.0
 
-Instale em Windows x64 pelo PowerShell 7. Tenha Python 3.13 x64 ou uv e pelo menos um cliente MCP no PATH.
+Launch your product from Claude, Codex or Gemini. Use your own AI client to search founder case studies, prepare an organic experiment and leave five channel drafts ready for your review.
+
+## Install on Windows x64
+
+Use PowerShell 7 with Python 3.13 x64 or uv and a supported CLI on PATH. [Review the release and download the installer](https://github.com/zipstrapped/install/releases/tag/v0.16.0) or run this line.
 
 ```powershell
-$setup = Join-Path ([IO.Path]::GetTempPath()) 'install-zipstrapped-0.15.1.ps1'; Invoke-WebRequest 'https://github.com/zipstrapped/install/releases/download/v0.15.1/install-zipstrapped.ps1' -OutFile $setup -ErrorAction Stop; & $setup
+$s = Join-Path ([IO.Path]::GetTempPath()) ('zipstrapped-' + [guid]::NewGuid() + '.ps1'); Invoke-WebRequest 'https://github.com/zipstrapped/install/releases/download/v0.16.0/install-zipstrapped.ps1' -OutFile $s -ErrorAction Stop; & $s
 ```
 
-O instalador verifica o pacote do GitHub e baixa dois arquivos do [modelo multilíngue E5](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3) do Hugging Face, cerca de 135 MB adicionais. Verifica o SHA-256 dos dois e gera o índice local dos resumos públicos antes de registrar o MCP. A versão inclui resumos e links de referência. As transcrições completas e os bancos privados ficam fora do pacote.
+Append `-Client Claude`, `-Client Codex`, `-Client Gemini` or `-Client Antigravity` to select a client. Gemini uses Gemini CLI if installed and falls back to Antigravity CLI (`agy`). By default the installer registers the clients it finds. Use `-SkipRegistration` for the app alone.
 
-## Crie seu primeiro plano
+The installer verifies the release ZIP and both [multilingual E5 files](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3) (about 135 MB extra). It builds and tests the search index before registering MCP. The public package includes 44 plays, 437 summaries from 210 episodes and 527 notes. Private collections, raw transcripts, keys and campaigns are excluded.
 
-Abra `%LOCALAPPDATA%\Zipstrapped\0.15.1\Iniciar.cmd` e descreva o produto, o público e a meta. O planejamento local funciona sem chave de API. Os textos gerados ficam em rascunho para revisão.
+## Start a launch
 
-Para trabalhar pelo seu agente, reabra o cliente e peça “Use o servidor bootstrapper para buscar exemplos de primeira venda com semantic_search e gerar um experimento com build_plan para meu SaaS de agenda para professores”. O cliente usa sua própria sessão.
+Restart your client and adapt this prompt.
 
-## Opções e recuperação
+> Use the bootstrapper MCP. Check library_status, then search for first-customer examples. Call start_launch_journal for my SaaS named LessonDesk, a scheduling tool for independent tutors, to get a first paying customer without ads. Use organic=true. Read launch_board and launch_journal. Prepare internal steps where allowed, cite a case and explain the next founder decision. Keep all posts in draft. Never approve, publish, contact anyone or schedule.
 
-Acrescente `-Client Claude`, `-Client Codex`, `-Client Gemini` ou `-Client Antigravity` ao final do comando para escolher um cliente. Use `-SkipRegistration` se só quiser a aplicação local. O padrão registra os clientes encontrados e preserva servidores já configurados com o nome `bootstrapper`.
+Open `%LOCALAPPDATA%\Zipstrapped\0.16.0\Iniciar.cmd` to review drafts and the board. Local planning needs no API key. Agent use depends on your provider account.
 
-Se o download falhar ou o índice estiver danificado, repita o comando. Ele verifica os arquivos já baixados e reaproveita os vetores válidos. A instalação usa uma pasta por versão. Quem já usava a 0.15.0 mantém os dados e a configuração anterior. Para usar a nova versão com um MCP já registrado, confira o caminho do servidor no cliente e aponte-o para a nova pasta. A migração do histórico não é automática.
+## Upgrading
+
+Rerun the command to resume setup. Each version has its own directory. Existing `bootstrapper` registrations and previous campaign data are preserved. To use this release with an existing registration, check the server path in your client and point it to the new folder's `.venv\Scripts\python.exe` with arguments `-B`, the full path to `run.py`, and `mcp`. History is not automatically migrated.
+
+## Em português
+
+Use o comando acima no PowerShell 7 com Windows x64, Python 3.13 x64 ou uv e o cliente no PATH. A instalação verifica o pacote e o modelo de busca antes de registrar o MCP. Se o servidor `bootstrapper` já existir, confira o caminho no cliente e aponte para a nova pasta. A migração do histórico é manual.
+
+Reabra o cliente e experimente este pedido.
+
+> Use o MCP bootstrapper. Confira library_status e busque casos de primeira venda. Crie com start_launch_journal um lançamento para o LessonDesk, um SaaS de agenda para professores autônomos. Quero a primeira venda sem anúncios. Use organic=true. Leia launch_board e launch_journal, prepare os materiais internos permitidos e me mostre o que preciso decidir. Deixe tudo em rascunho, sem aprovar, publicar, contatar ninguém ou agendar.
