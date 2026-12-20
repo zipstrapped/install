@@ -1,0 +1,112 @@
+name: Publish signed catalog
+on:
+  push:
+    branches: [main]
+    paths: ['catalog/approved.zsc']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+
+permissions:
+  contents: write
+concurrency:
+  group: zipstrapped-public-catalog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'zipstrapped/install' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify signed data and promote the newest approved revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {createPublicKey, verify} from 'node:crypto';
+          import {gunzipSync} from 'node:zlib';
+          import assert from 'node:assert/strict';
+          
+          const api = 'https://api.github.com/repos/zipstrapped/install/';
+          const key = createPublicKey({format: 'jwk', key: {
+            kty: 'OKP', crv: 'Ed25519', x: 'lB1LbhY3CZWiItzAuTe17shgur6v99uE-mTSzFIMhAU'
+          }});
+          async function request(path, body) {
+            const res = await fetch(api + path, {
+              method: body ? 'PUT' : 'GET',
+              redirect: 'error', signal: AbortSignal.timeout(30000),
+              headers: {
+                Authorization: 'Bearer ' + process.env.GH_TOKEN,
+                Accept: 'application/vnd.github+json', 'Content-Type': 'application/json'
+              },
+              body: body && JSON.stringify(body)
+            });
+            if (!res.ok) throw Error('GitHub returned HTTP ' + res.status);
+            return res.json();
+          }
+          
+          function inspect(raw) {
+            assert(raw.length >= 100 && raw.length <= 6000000);
+            assert.equal(raw.toString('hex',64,68), '5a534331');
+            assert(verify(null, raw.subarray(64), key, raw.subarray(0,64)), 'Invalid signature');
+            const revision = raw.readBigUInt64BE(68);
+            assert(revision > 0n);
+            const data = JSON.parse(gunzipSync(raw.subarray(76), {maxOutputLength: 36000000}));
+            assert.deepEqual(Object.keys(data).sort(), ['aliases','extra','plays','sources','variants']);
+            for (const v of Object.values(data)) assert(v && v.constructor === Object);
+            const sources = Object.keys(data.sources).length;
+            const plays = Object.keys(data.plays).length;
+            assert(sources >= 210 && plays > 0);
+            function checkLink(link) {
+              const url = new URL(link);
+              assert(url.protocol === 'https:' && !url.username && !url.password);
+            }
+            for (const [title, source, link] of Object.values(data.sources)) {
+              assert(title && source);
+              checkLink(link);
+            }
+            function checkRef(ref) {
+              assert(Object.hasOwn(data.sources, ref.id));
+              checkLink(ref.link);
+              for (const stamp of [ref.start_ms, ref.end_ms])
+                assert(stamp === null || (Number.isSafeInteger(stamp) && stamp >= 0));
+            }
+            function checkPlay(p) {
+              assert(p.title && p.refs.length);
+              p.refs.forEach(checkRef);
+              if (p.variants) p.variants.forEach(checkPlay);
+            }
+            Object.values(data.plays).forEach(checkPlay);
+            for (const group of Object.values(data.variants)) group.forEach(checkPlay);
+            for (const group of Object.values(data.extra)) for (const [ref] of group) checkRef(ref);
+            return {revision, sources, plays};
+          }
+          
+          async function load(name) {
+            const meta = await request('contents/catalog/' + name + '?ref=main');
+            assert(meta.type === 'file' && meta.size <= 6000000 && /^[a-f0-9]{40}$/.test(meta.sha));
+            const file = meta.content ? meta : await request('git/blobs/' + meta.sha);
+            assert.equal(file.encoding, 'base64');
+            const bytes = Buffer.from(file.content, 'base64');
+            assert.equal(bytes.length, meta.size);
+            return {sha: meta.sha, bytes, ...inspect(bytes)};
+          }
+          
+          const live = await load('v1.zsc');
+          const next = await load('approved.zsc');
+          if (next.sha === live.sha) {
+            console.log('Already published revision %s', live.revision.toString());
+          } else {
+            assert(next.revision > live.revision, 'Refusing older or conflicting revision');
+            assert(next.sources >= live.sources, 'Source count decreased');
+            const put = await request('contents/catalog/v1.zsc', {
+              branch: 'main', sha: live.sha, content: next.bytes.toString('base64'),
+              message: 'Publish signed catalog revision ' + next.revision
+            });
+            assert.equal(put.content.sha, next.sha);
+            console.log('Published revision %s from %d sources', next.revision.toString(), next.sources);
+          }
+          NODE
+
